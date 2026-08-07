@@ -89,6 +89,13 @@
   .keypad button:active{background:#454f58;}
   .keypad .del{color:var(--rojo);}
 
+  /* observaciones */
+  .obsfield{margin-bottom:14px;}
+  .obsfield label{display:block; font-size:12px; letter-spacing:2px; text-transform:uppercase; color:var(--hueso-dim); margin-bottom:6px;}
+  .obsfield input{width:100%; background:var(--panel-2); border:1px solid #3a4149; border-radius:10px; padding:12px 14px;
+    color:var(--hueso); font-family:'Barlow Condensed', sans-serif; font-size:15px;}
+  .obsfield input::placeholder{color:#6b7278;}
+
   .confirm{width:100%; background:var(--verde); color:#12200a; font-size:17px; font-weight:700; letter-spacing:1px;
     text-transform:uppercase; padding:16px; border-radius:12px; margin-bottom:16px;}
   .confirm[disabled]{opacity:0.35;}
@@ -102,6 +109,7 @@
   .entry:last-child{border-bottom:none;}
   .entry .kg{font-family:'Share Tech Mono',monospace; font-size:17px; color:var(--hueso);}
   .entry .meta{font-size:12px; color:var(--hueso-dim); letter-spacing:1px;}
+  .entry .meta.obs{color:var(--ambar); font-style:italic; letter-spacing:0.3px; margin-top:2px;}
   .entry .del-btn{background:none; color:var(--rojo); font-size:18px; padding:4px 8px;}
   .empty{text-align:center; color:var(--hueso-dim); font-size:14px; padding:20px 0;}
 
@@ -177,6 +185,11 @@
     <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
     <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
     <button data-k=".">.</button><button data-k="0">0</button><button class="del" data-k="del">⌫</button>
+  </div>
+
+  <div class="obsfield">
+    <label for="obs-input">Observaciones (opcional)</label>
+    <input type="text" id="obs-input" placeholder="Ej: cojea, guacho, caravana rota…" maxlength="120">
   </div>
 
   <button class="confirm" id="confirm-btn" disabled>Cargar peso</button>
@@ -317,9 +330,11 @@
   $("confirm-btn").addEventListener("click", async ()=>{
     const kg = parseFloat(buffer);
     if(!(kg > 0)) return;
-    entries.push({id:Date.now()+"-"+Math.random().toString(36).slice(2,7), fecha:$("fecha").value, kg, ts:Date.now()});
+    const obs = $("obs-input").value.trim();
+    entries.push({id:Date.now()+"-"+Math.random().toString(36).slice(2,7), fecha:$("fecha").value, kg, ts:Date.now(), obs});
     entries.sort((a,b)=>a.ts-b.ts);
     buffer = "";
+    $("obs-input").value = "";
     renderReadout();
     flashReadout();
     await saveEntries();
@@ -380,6 +395,11 @@
   }
 
   // ---------- entries list ----------
+  function escapeHtml(s){
+    const d = document.createElement("div");
+    d.textContent = s;
+    return d.innerHTML;
+  }
   function renderEntries(){
     const fecha = $("fecha").value;
     const dayEntries = entries.filter(e=>e.fecha===fecha).sort((a,b)=>b.ts-a.ts);
@@ -389,8 +409,9 @@
     } else {
       box.innerHTML = dayEntries.map((e,i)=>{
         const hora = new Date(e.ts).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"});
+        const obsLine = e.obs ? '<div class="meta obs">'+escapeHtml(e.obs)+'</div>' : '';
         return '<div class="entry"><div><div class="kg mono">'+e.kg.toFixed(1)+' kg</div>'+
-          '<div class="meta">'+hora+'</div></div>'+
+          '<div class="meta">'+hora+'</div>'+obsLine+'</div>'+
           '<button class="del-btn" data-id="'+e.id+'" aria-label="Borrar">🗑</button></div>';
       }).join("");
     }
@@ -450,7 +471,7 @@
   // ---------- export ----------
   function buildWorkbook(){
     const list = filteredEntries().slice().sort((a,b)=>a.ts-b.ts);
-    const carga = list.map((e,i)=>({ "N°": i+1, "Fecha": e.fecha, "Hora": new Date(e.ts).toLocaleTimeString("es-AR"), "Peso (kg)": e.kg }));
+    const carga = list.map((e,i)=>({ "N°": i+1, "Fecha": e.fecha, "Hora": new Date(e.ts).toLocaleTimeString("es-AR"), "Peso (kg)": e.kg, "Observaciones": e.obs || "" }));
     const kgs = list.map(e=>e.kg);
     const resumen = [{
       "Cantidad": list.length,
@@ -512,4 +533,3 @@
 </script>
 </body>
 </html>
-
