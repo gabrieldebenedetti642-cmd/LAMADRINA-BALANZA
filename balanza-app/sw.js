@@ -1,4 +1,4 @@
-const CACHE = "madrina-balanza-v2";
+const CACHE = "madrina-balanza-v4";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -30,6 +30,10 @@ self.addEventListener("activate", (event) => {
 // íconos) sigue siendo cache-first, para que no haga falta señal cada vez.
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+
+  // La sincronización con la planilla de Google nunca se guarda en memoria.
+  const host = new URL(event.request.url).hostname;
+  if (host === "script.google.com" || host.endsWith(".googleusercontent.com")) return;
 
   const isAppShell =
     event.request.mode === "navigate" ||

@@ -6,6 +6,10 @@
 <title>La Madrina Balanza</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#20242A">
+<script>
+  // Luz / Noche: se aplica antes de pintar para que no parpadee
+  try{ if(localStorage.getItem("balanza:tema") === "luz") document.documentElement.setAttribute("data-tema","luz"); }catch(e){}
+</script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -21,15 +25,36 @@
     --grafito:#20242A;
     --panel:#2A3138;
     --panel-2:#333B43;
-    --ambar:#FFB100;
+    --ambar:#FFB100;          /* relleno (botones activos, puntos) */
+    --ambar-texto:#FFB100;    /* ámbar usado como letra */
     --ambar-dim:#8a6210;
     --verde:#6B9B37;
     --hueso:#EDEAE3;
     --hueso-dim:#9AA1A8;
     --rojo:#D9564B;
+    --linea:#3a4149;
+    --tecla-activa:#454f58;
+    --placeholder:#6b7278;
     --radius:14px;
+    color-scheme:dark;
+  }
+  /* modo Luz */
+  :root[data-tema="luz"]{
+    --grafito:#F1EEE7;
+    --panel:#FFFFFF;
+    --panel-2:#E8E4DA;
+    --ambar-texto:#8F5E00;
+    --hueso:#1E2329;
+    --hueso-dim:#5A626A;
+    --rojo:#B8372D;
+    --linea:#D6D1C5;
+    --tecla-activa:#D5CFC2;
+    --placeholder:#626970;
+    color-scheme:light;
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  /* la barra de estado del iPhone escribe en blanco: se le deja una banda oscura en los dos modos */
+  body::before{content:""; position:fixed; top:0; left:0; right:0; height:env(safe-area-inset-top); background:#20242A; z-index:30;}
   html,body{margin:0; padding:0; background:var(--grafito); color:var(--hueso);
     font-family:'Barlow Condensed', sans-serif; min-height:100%;}
   body{
@@ -39,13 +64,20 @@
   h1,h2,h3{margin:0; font-weight:700;}
   .mono{font-family:'Share Tech Mono', monospace;}
   button{font-family:inherit; cursor:pointer; border:none;}
-  button:focus-visible, input:focus-visible{outline:3px solid var(--ambar); outline-offset:2px;}
+  button:focus-visible, input:focus-visible{outline:3px solid var(--ambar-texto); outline-offset:2px;}
 
   /* header */
   header{display:flex; align-items:center; gap:10px; padding:6px 2px 16px;}
+  header > div{min-width:0; flex:1;}
   .mark{height:40px; width:auto; flex:none; border-radius:6px;}
-  header h1{font-size:22px; letter-spacing:0.5px; text-transform:uppercase;}
-  header .tag{font-size:12px; letter-spacing:2px; text-transform:uppercase; color:var(--hueso-dim); margin-top:2px;}
+  header h1{font-size:clamp(16px,4.9vw,22px); letter-spacing:0.5px; text-transform:uppercase; line-height:1.05;}
+  header .tag{font-size:clamp(10px,3.1vw,12px); letter-spacing:clamp(1.2px,0.5vw,2px); text-transform:uppercase; color:var(--hueso-dim); margin-top:2px;}
+  .themebtn{flex:none; width:40px; height:40px; border-radius:50%; background:var(--panel); color:var(--ambar-texto);
+    border:1px solid var(--linea); display:flex; align-items:center; justify-content:center; padding:0;}
+  .themebtn svg{width:20px; height:20px;}
+  .themebtn .i-luna{display:none;}
+  :root[data-tema="luz"] .themebtn .i-sol{display:none;}
+  :root[data-tema="luz"] .themebtn .i-luna{display:block;}
 
   /* tabs */
   .tabs{display:flex; background:var(--panel); border-radius:999px; padding:4px; margin-bottom:16px;}
@@ -60,15 +92,15 @@
   .datefield{display:flex; align-items:center; justify-content:space-between; padding:10px 14px;}
   .datefield label{font-size:12px; letter-spacing:2px; text-transform:uppercase; color:var(--hueso-dim);}
   .datefield input[type=date]{background:transparent; border:none; color:var(--hueso); font-family:'Share Tech Mono',monospace;
-    font-size:16px; text-align:right; color-scheme: dark;}
+    font-size:16px; text-align:right;}
 
   /* LED readout */
   .readout{background:#171B1F; border-radius:var(--radius); padding:22px 10px; text-align:center; margin-bottom:14px;
-    border:1px solid #3a4149;}
-  .readout .val{font-family:'Share Tech Mono', monospace; font-size:56px; line-height:1; color:var(--ambar);
+    border:1px solid #3a4149;}   /* el display de la balanza queda oscuro en los dos modos */
+  .readout .val{font-family:'Share Tech Mono', monospace; font-size:56px; line-height:1; color:#FFB100;
     text-shadow:0 0 12px rgba(255,177,0,0.55); letter-spacing:1px;}
-  .readout .val.placeholder{color:var(--ambar-dim); text-shadow:none;}
-  .readout .unit{font-size:13px; letter-spacing:4px; color:var(--hueso-dim); margin-top:6px; text-transform:uppercase;}
+  .readout .val.placeholder{color:#8a6210; text-shadow:none;}
+  .readout .unit{font-size:13px; letter-spacing:4px; color:#9AA1A8; margin-top:6px; text-transform:uppercase;}
   .readout.flash .val{animation:flash 260ms ease-out;}
   @media (prefers-reduced-motion: reduce){ .readout.flash .val{animation:none;} }
   @keyframes flash{ 0%{text-shadow:0 0 22px rgba(255,177,0,0.95);} 100%{text-shadow:0 0 12px rgba(255,177,0,0.55);} }
@@ -86,30 +118,30 @@
   .keypad{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:14px;}
   .keypad button{background:var(--panel-2); color:var(--hueso); font-family:'Share Tech Mono',monospace;
     font-size:22px; padding:16px 0; border-radius:10px;}
-  .keypad button:active{background:#454f58;}
+  .keypad button:active{background:var(--tecla-activa);}
   .keypad .del{color:var(--rojo);}
 
   /* observaciones */
   .obsfield{margin-bottom:14px;}
   .obsfield label{display:block; font-size:12px; letter-spacing:2px; text-transform:uppercase; color:var(--hueso-dim); margin-bottom:6px;}
-  .obsfield input{width:100%; background:var(--panel-2); border:1px solid #3a4149; border-radius:10px; padding:12px 14px;
+  .obsfield input{width:100%; background:var(--panel-2); border:1px solid var(--linea); border-radius:10px; padding:12px 14px;
     color:var(--hueso); font-family:'Barlow Condensed', sans-serif; font-size:15px;}
-  .obsfield input::placeholder{color:#6b7278;}
+  .obsfield input::placeholder{color:var(--placeholder);}
 
   .confirm{width:100%; background:var(--verde); color:#12200a; font-size:17px; font-weight:700; letter-spacing:1px;
     text-transform:uppercase; padding:16px; border-radius:12px; margin-bottom:16px;}
   .confirm[disabled]{opacity:0.35;}
 
   .counter{text-align:center; font-size:14px; letter-spacing:1px; color:var(--hueso-dim); margin-bottom:14px;}
-  .counter b{color:var(--ambar); font-family:'Share Tech Mono',monospace; font-size:16px;}
+  .counter b{color:var(--ambar-texto); font-family:'Share Tech Mono',monospace; font-size:16px;}
 
   /* entries list */
   .entries{max-height:260px; overflow-y:auto;}
-  .entry{display:flex; align-items:center; justify-content:space-between; padding:10px 4px; border-bottom:1px solid #3a4149;}
+  .entry{display:flex; align-items:center; justify-content:space-between; padding:10px 4px; border-bottom:1px solid var(--linea);}
   .entry:last-child{border-bottom:none;}
   .entry .kg{font-family:'Share Tech Mono',monospace; font-size:17px; color:var(--hueso);}
   .entry .meta{font-size:12px; color:var(--hueso-dim); letter-spacing:1px;}
-  .entry .meta.obs{color:var(--ambar); font-style:italic; letter-spacing:0.3px; margin-top:2px;}
+  .entry .meta.obs{color:var(--ambar-texto); font-style:italic; letter-spacing:0.3px; margin-top:2px;}
   .entry .del-btn{background:none; color:var(--rojo); font-size:18px; padding:4px 8px;}
   .empty{text-align:center; color:var(--hueso-dim); font-size:14px; padding:20px 0;}
 
@@ -119,13 +151,13 @@
     font-size:13px; letter-spacing:1px; text-transform:uppercase; font-weight:600;}
   .filterrow button.active{background:var(--ambar); color:#22190a;}
   .rangepick{display:flex; gap:8px; margin:-4px 0 14px;}
-  .rangepick input[type=date]{flex:1; background:var(--panel); border:1px solid #3a4149; border-radius:10px; padding:8px;
-    color:var(--hueso); font-family:'Share Tech Mono',monospace; font-size:13px; color-scheme:dark;}
+  .rangepick input[type=date]{flex:1; background:var(--panel); border:1px solid var(--linea); border-radius:10px; padding:8px;
+    color:var(--hueso); font-family:'Share Tech Mono',monospace; font-size:13px;}
 
   .statgrid{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px;}
   .stat{background:var(--panel); border-radius:12px; padding:16px 10px; text-align:center;}
   .stat .label{font-size:11px; letter-spacing:2px; text-transform:uppercase; color:var(--hueso-dim); margin-bottom:6px;}
-  .stat .value{font-family:'Share Tech Mono',monospace; font-size:24px; color:var(--ambar);}
+  .stat .value{font-family:'Share Tech Mono',monospace; font-size:24px; color:var(--ambar-texto);}
 
   .exportrow{display:flex; gap:10px; margin-bottom:10px;}
   .exportbtn{flex:1; background:var(--panel-2); color:var(--hueso); padding:14px; border-radius:12px; font-size:14px;
@@ -142,6 +174,31 @@
     transition:opacity 200ms; pointer-events:none; z-index:20;}
   .toast.show{opacity:1;}
 
+  /* sincronización entre teléfonos */
+  .syncbar{display:flex; align-items:center; justify-content:space-between; gap:10px; margin:-4px 2px 14px; font-size:13px; letter-spacing:0.5px;}
+  .syncbar .state{display:flex; align-items:center; gap:8px; color:var(--hueso-dim); min-width:0;}
+  .syncbar .state span:last-child{overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .dot{width:9px; height:9px; border-radius:50%; background:var(--placeholder); flex:none;}
+  .dot.ok{background:var(--verde);}
+  .dot.warn{background:var(--ambar);}
+  .dot.err{background:var(--rojo);}
+  .dot.busy{background:var(--ambar); animation:pulse 1s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{opacity:1;} 50%{opacity:0.3;}}
+  @media (prefers-reduced-motion: reduce){ .dot.busy{animation:none;} }
+  .linkbtn{background:none; color:var(--ambar-texto); font-size:13px; font-weight:600; letter-spacing:1px; text-transform:uppercase; padding:6px 2px; flex:none;}
+  .linkbtn[disabled]{opacity:0.4;}
+
+  .syncpanel{margin-top:6px;}
+  .syncpanel h3{font-size:12px; letter-spacing:2px; text-transform:uppercase; color:var(--hueso-dim); margin-bottom:10px; font-weight:600;}
+  .syncpanel p{font-size:14px; line-height:1.35; color:var(--hueso); margin:0 0 12px;}
+  .syncpanel input[type=url]{width:100%; background:var(--panel-2); border:1px solid var(--linea); border-radius:10px; padding:12px 14px;
+    color:var(--hueso); font-family:'Share Tech Mono',monospace; font-size:13px; margin-bottom:12px;}
+  .syncpanel input::placeholder{color:var(--placeholder);}
+  .syncpanel .confirm{margin-bottom:0;}
+  .syncpanel .exportrow{margin-bottom:0;}
+  .syncmsg{font-size:13px; line-height:1.3; color:var(--rojo); margin:-4px 0 12px;}
+  .syncmsg:empty{display:none;}
+
   .hidden{display:none !important;}
 </style>
 </head>
@@ -153,7 +210,16 @@
     <h1>La Madrina Balanza</h1>
     <div class="tag">Pesos individuales · campo</div>
   </div>
+  <button class="themebtn" id="theme-btn" type="button" aria-label="Cambiar a modo Luz" title="Cambiar a modo Luz">
+    <svg class="i-sol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    <svg class="i-luna" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
+  </button>
 </header>
+
+<div class="syncbar" id="syncbar">
+  <div class="state"><span class="dot" id="sync-dot"></span><span id="sync-text">Sin vincular</span></div>
+  <button class="linkbtn" id="sync-action">Vincular</button>
+</div>
 
 <div class="tabs">
   <button id="tab-carga-btn" class="active">Carga</button>
@@ -228,6 +294,25 @@
   </div>
   <div class="exportnote" id="export-note"></div>
 
+  <div class="panel syncpanel" id="sync-panel">
+    <h3>Sincronizar teléfonos</h3>
+    <div id="sync-unlinked">
+      <p>Para ver en este teléfono los pesos del otro, pegá acá el enlace de la planilla de Google. Tiene que ser el mismo en los dos teléfonos.</p>
+      <input type="url" id="sync-url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url">
+      <div class="syncmsg" id="sync-msg"></div>
+      <button class="confirm" id="sync-link-btn">Vincular</button>
+    </div>
+    <div id="sync-linked" class="hidden">
+      <p id="sync-info"></p>
+      <div class="syncmsg" id="sync-err"></div>
+      <div class="exportrow">
+        <button class="exportbtn primary" id="sync-now-btn">Sincronizar</button>
+        <button class="exportbtn" id="sync-send-btn">Enviar enlace</button>
+      </div>
+      <button class="resetlink" id="sync-unlink-btn">Desvincular este teléfono</button>
+    </div>
+  </div>
+
   <button class="resetlink" id="reset-btn">Borrar todos los registros</button>
 </section>
 
@@ -259,6 +344,7 @@
     try{
       const raw = localStorage.getItem("balanza:entries");
       entries = raw ? JSON.parse(raw) : [];
+      if(!Array.isArray(entries)) entries = [];
     }catch(e){
       entries = [];
     }
@@ -271,6 +357,242 @@
     }catch(e){
       showToast("No se pudo guardar. Probá de nuevo.");
     }
+  }
+
+  // ===SYNC-CORE-START===
+  // Lógica de sincronización sin pantalla (se puede probar por separado).
+  // Cada registro: {id, fecha, kg, ts, obs, del, rev, dirty}
+  //   del   = borrado (queda marcado para que el borrado llegue al otro teléfono)
+  //   rev   = contador de cambios locales
+  //   dirty = todavía no se envió a la planilla
+  function visibles(lista){ return lista.filter(e=>!e.del); }
+
+  function crearRegistro(fecha, kg, obs, ahora){
+    return {id: ahora+"-"+Math.random().toString(36).slice(2,7), fecha, kg, ts: ahora, obs: obs||"", del:false, rev:1, dirty:true};
+  }
+  function marcarBorrado(lista, id){
+    const e = lista.find(x=>x.id===id);
+    if(!e) return false;
+    e.del = true; e.dirty = true; e.rev = (e.rev||0)+1;
+    return true;
+  }
+  function marcarTodoPendiente(lista){
+    lista.forEach(e=>{ e.dirty = true; e.rev = (e.rev||0)+1; });
+  }
+  function prepararEnvio(lista){
+    return lista.filter(e=>e.dirty).map(e=>({id:e.id, fecha:e.fecha, kg:e.kg, ts:e.ts, obs:e.obs||"", del:!!e.del, rev:e.rev||0}));
+  }
+  function aplicarRespuesta(lista, enviados, remotos){
+    const porId = new Map(lista.map(e=>[e.id, e]));
+    // lo enviado deja de estar pendiente (salvo que haya cambiado mientras tanto)
+    enviados.forEach(x=>{
+      const e = porId.get(x.id);
+      if(e && (e.rev||0) === x.rev) e.dirty = false;
+    });
+    // se incorporan los registros de la planilla
+    remotos.forEach(r=>{
+      if(!r || !r.id) return;
+      const e = porId.get(r.id);
+      if(!e){
+        const n = {id:String(r.id), fecha:String(r.fecha), kg:Number(r.kg), ts:Number(r.ts), obs:r.obs||"", del:!!r.del, rev:0, dirty:false};
+        lista.push(n); porId.set(n.id, n);
+      } else if(!e.dirty){
+        e.fecha = String(r.fecha); e.kg = Number(r.kg); e.ts = Number(r.ts); e.obs = r.obs||""; e.del = !!r.del;
+      } else if(r.del){
+        e.del = true;
+      }
+    });
+    lista.sort((a,b)=>a.ts-b.ts);
+  }
+  // Un ciclo completo: manda lo pendiente, recibe lo nuevo. "enviar" hace el pedido de red.
+  async function cicloSync(estado, enviar){
+    const enviados = prepararEnvio(estado.entries);
+    const resp = await enviar({action:"sync", since: estado.since||0, entries: enviados});
+    if(!resp || resp.ok !== true) throw new Error((resp && resp.error) || "respuesta inválida");
+    const remotos = Array.isArray(resp.entries) ? resp.entries : [];
+    aplicarRespuesta(estado.entries, enviados, remotos);
+    estado.since = Math.max(0, (Number(resp.now)||0) - 5000);   // 5 s de solape por seguridad
+    return {enviados: enviados.length, recibidos: remotos.length};
+  }
+  function normalizarUrl(txt){
+    const m = String(txt||"").match(/https:\/\/script\.google\.com\/[^\s"'<>]+?\/exec/);
+    return m ? m[0] : "";
+  }
+  // ===SYNC-CORE-END===
+
+  // ---------- sincronización (red y pantalla) ----------
+  const K_URL = "balanza:sync:url", K_SINCE = "balanza:sync:since";
+  let syncUrl = "";
+  let syncSince = 0;
+  let syncBusy = false, syncAgain = false;
+  let syncErr = "", syncErrKind = "";
+  let syncOkAt = 0;
+  let syncTimer = null;
+
+  function leerClave(k){ try{ return localStorage.getItem(k) || ""; }catch(e){ return ""; } }
+  function guardarClave(k, v){
+    try{
+      if(v === "" || v == null) localStorage.removeItem(k); else localStorage.setItem(k, String(v));
+    }catch(e){ /* sin almacenamiento */ }
+  }
+  function horaCorta(ts){
+    return new Date(ts).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"});
+  }
+
+  async function postJson(url, payload){
+    const ctl = new AbortController();
+    const t = setTimeout(()=>ctl.abort(), 25000);
+    try{
+      const r = await fetch(url, {method:"POST", body:JSON.stringify(payload), redirect:"follow", signal:ctl.signal});
+      const txt = await r.text();
+      try{ return JSON.parse(txt); }
+      catch(e){ const er = new Error("formato"); er.kind = "formato"; throw er; }
+    }finally{
+      clearTimeout(t);
+    }
+  }
+  function tipoError(err){
+    if(err && err.kind) return err.kind;
+    if(err && err.name === "AbortError") return "tiempo";
+    if(err instanceof TypeError) return "red";
+    return "otro";
+  }
+  function textoError(err){
+    switch(tipoError(err)){
+      case "red": return "No hay conexión con la planilla.";
+      case "tiempo": return "La planilla tardó demasiado en responder.";
+      case "formato": return "Ese enlace no responde como la planilla de La Madrina. Revisá que sea el enlace de la implementación (termina en /exec) y que el acceso sea para \"Cualquier persona\".";
+      default: return "Error: " + ((err && err.message) || "desconocido");
+    }
+  }
+
+  function renderSyncUI(){
+    const linked = !!syncUrl;
+    const pend = entries.filter(e=>e.dirty).length;
+    let cls = "", msg = "Sin vincular";
+    if(linked){
+      if(syncBusy){ cls = "busy"; msg = "Sincronizando…"; }
+      else if(navigator.onLine === false || syncErrKind === "red"){ cls = "warn"; msg = "Sin señal" + (pend ? " · " + pend + " sin enviar" : ""); }
+      else if(syncErr){ cls = "err"; msg = "No se pudo sincronizar" + (pend ? " · " + pend + " sin enviar" : ""); }
+      else if(pend){ cls = "warn"; msg = pend + " sin enviar"; }
+      else if(syncOkAt){ cls = "ok"; msg = "Sincronizado " + horaCorta(syncOkAt); }
+      else { cls = "busy"; msg = "Conectando…"; }
+    }
+    $("sync-dot").className = "dot" + (cls ? " " + cls : "");
+    $("sync-text").textContent = msg;
+    $("sync-action").textContent = linked ? "Sincronizar" : "Vincular";
+    $("sync-action").disabled = linked && syncBusy;
+    $("sync-unlinked").classList.toggle("hidden", linked);
+    $("sync-linked").classList.toggle("hidden", !linked);
+    if(linked){
+      $("sync-info").textContent = "Vinculado. Los pesos de los dos teléfonos se ven juntos acá." + (syncOkAt ? " Última sincronización: " + horaCorta(syncOkAt) : "");
+      $("sync-err").textContent = syncErr;
+      $("sync-now-btn").disabled = syncBusy;
+    }
+  }
+
+  async function syncNow(manual){
+    if(!syncUrl) return;
+    if(syncBusy){ syncAgain = true; return; }
+    const urlUsada = syncUrl;
+    syncBusy = true;
+    renderSyncUI();
+    let ok = false;
+    try{
+      const estado = {entries, since: syncSince};
+      await cicloSync(estado, (p)=>postJson(urlUsada, p));
+      if(syncUrl === urlUsada){
+        syncSince = estado.since;
+        guardarClave(K_SINCE, syncSince);
+        syncErr = ""; syncErrKind = ""; syncOkAt = Date.now();
+      }
+      ok = true;
+    }catch(err){
+      syncErr = textoError(err); syncErrKind = tipoError(err);
+    }
+    syncBusy = false;
+    await saveEntries();
+    renderEntries(); renderResumen(); renderSyncUI();
+    if(manual) showToast(ok ? "Sincronizado" : "No se pudo sincronizar");
+    if(syncAgain){ syncAgain = false; syncNow(); }
+  }
+  function syncSoon(){
+    renderSyncUI();
+    if(!syncUrl) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(()=>syncNow(), 250);
+  }
+
+  $("sync-action").addEventListener("click", ()=>{
+    if(syncUrl){ syncNow(true); return; }
+    switchTab("resumen");
+    $("sync-panel").scrollIntoView({block:"start"});
+  });
+  $("sync-now-btn").addEventListener("click", ()=>syncNow(true));
+
+  $("sync-link-btn").addEventListener("click", async ()=>{
+    const msg = $("sync-msg");
+    msg.textContent = "";
+    const url = normalizarUrl($("sync-url").value);
+    if(!url){
+      msg.textContent = "Ese texto no parece el enlace de la planilla. Tiene que empezar con https://script.google.com y terminar en /exec.";
+      return;
+    }
+    const btn = $("sync-link-btn");
+    btn.disabled = true; btn.textContent = "Probando…";
+    try{
+      const r = await postJson(url, {action:"ping"});
+      if(!r || r.ok !== true || r.app !== "la-madrina-balanza"){
+        const er = new Error("formato"); er.kind = "formato"; throw er;
+      }
+      syncUrl = url; syncSince = 0; syncOkAt = 0; syncErr = ""; syncErrKind = "";
+      guardarClave(K_URL, syncUrl); guardarClave(K_SINCE, 0);
+      marcarTodoPendiente(entries);      // lo que ya había en este teléfono sube a la planilla
+      await saveEntries();
+      $("sync-url").value = "";
+      renderSyncUI();
+      showToast("Vinculado");
+      syncNow();
+    }catch(err){
+      msg.textContent = tipoError(err) === "red"
+        ? "No se pudo conectar. Revisá la señal y que el acceso de la implementación sea para \"Cualquier persona\"."
+        : textoError(err);
+    }finally{
+      btn.disabled = false; btn.textContent = "Vincular";
+    }
+  });
+
+  $("sync-unlink-btn").addEventListener("click", ()=>{
+    const pend = entries.filter(e=>e.dirty).length;
+    const aviso = pend
+      ? "Hay " + pend + " registros sin enviar. Si desvinculás, el otro teléfono no los va a recibir. ¿Desvincular igual?"
+      : "Este teléfono deja de sincronizar y conserva sus datos. ¿Desvincular?";
+    if(!confirm(aviso)) return;
+    syncUrl = ""; syncSince = 0; syncOkAt = 0; syncErr = ""; syncErrKind = "";
+    guardarClave(K_URL, ""); guardarClave(K_SINCE, "");
+    renderSyncUI();
+    showToast("Desvinculado");
+  });
+
+  $("sync-send-btn").addEventListener("click", async ()=>{
+    if(!syncUrl) return;
+    if(navigator.share){
+      try{ await navigator.share({text: syncUrl}); return; }
+      catch(e){ if(e && e.name === "AbortError") return; }
+    }
+    try{ await navigator.clipboard.writeText(syncUrl); showToast("Enlace copiado"); }
+    catch(e){ prompt("Copiá este enlace:", syncUrl); }
+  });
+
+  function iniciarSync(){
+    syncUrl = leerClave(K_URL);
+    syncSince = Number(leerClave(K_SINCE)) || 0;
+    renderSyncUI();
+    if(syncUrl) syncNow();
+    document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && syncUrl) syncNow(); });
+    window.addEventListener("online", ()=>{ renderSyncUI(); if(syncUrl) syncNow(); });
+    window.addEventListener("offline", renderSyncUI);
+    setInterval(()=>{ if(syncUrl && !document.hidden) syncNow(); }, 40000);
   }
 
   // ---------- toast ----------
@@ -331,7 +653,7 @@
     const kg = parseFloat(buffer);
     if(!(kg > 0)) return;
     const obs = $("obs-input").value.trim();
-    entries.push({id:Date.now()+"-"+Math.random().toString(36).slice(2,7), fecha:$("fecha").value, kg, ts:Date.now(), obs});
+    entries.push(crearRegistro($("fecha").value, kg, obs, Date.now()));
     entries.sort((a,b)=>a.ts-b.ts);
     buffer = "";
     $("obs-input").value = "";
@@ -339,6 +661,7 @@
     flashReadout();
     await saveEntries();
     renderEntries();
+    syncSoon();
   });
 
   // ---------- voice ----------
@@ -402,7 +725,7 @@
   }
   function renderEntries(){
     const fecha = $("fecha").value;
-    const dayEntries = entries.filter(e=>e.fecha===fecha).sort((a,b)=>b.ts-a.ts);
+    const dayEntries = visibles(entries).filter(e=>e.fecha===fecha).sort((a,b)=>b.ts-a.ts);
     const box = $("entries");
     if(dayEntries.length === 0){
       box.innerHTML = '<div class="empty">Todavía no cargaste pesos ese día.</div>';
@@ -421,10 +744,11 @@
     const btn = e.target.closest(".del-btn");
     if(!btn) return;
     if(!confirm("¿Borrar este registro?")) return;
-    entries = entries.filter(x=>x.id !== btn.dataset.id);
+    marcarBorrado(entries, btn.dataset.id);
     await saveEntries();
     renderEntries();
     renderResumen();
+    syncSoon();
   });
   $("fecha").addEventListener("change", renderEntries);
 
@@ -442,10 +766,11 @@
   $("rango-hasta").addEventListener("change", renderResumen);
 
   function filteredEntries(){
-    if(resumenFilter === "hoy") return entries.filter(e=>e.fecha === todayStr());
-    if(resumenFilter === "todo") return entries.slice();
+    const vivos = visibles(entries);
+    if(resumenFilter === "hoy") return vivos.filter(e=>e.fecha === todayStr());
+    if(resumenFilter === "todo") return vivos;
     const desde = $("rango-desde").value, hasta = $("rango-hasta").value;
-    return entries.filter(e=> e.fecha >= desde && e.fecha <= hasta);
+    return vivos.filter(e=> e.fecha >= desde && e.fecha <= hasta);
   }
 
   function renderResumen(){
@@ -512,17 +837,46 @@
 
   // ---------- reset ----------
   $("reset-btn").addEventListener("click", async ()=>{
-    if(!confirm("Esto borra TODOS los registros guardados. ¿Confirmás?")) return;
-    entries = [];
+    const aviso = syncUrl
+      ? "Esto borra TODOS los registros en este teléfono y también en el otro. ¿Confirmás?"
+      : "Esto borra TODOS los registros guardados. ¿Confirmás?";
+    if(!confirm(aviso)) return;
+    visibles(entries).forEach(e=>marcarBorrado(entries, e.id));
     await saveEntries();
     renderEntries();
     renderResumen();
+    syncSoon();
     showToast("Registros borrados.");
   });
 
+  // ---------- modo Luz / Noche ----------
+  const K_TEMA = "balanza:tema";
+  const COLOR_BARRA = { noche:"#20242A", luz:"#F1EEE7" };
+  function temaActual(){ return document.documentElement.getAttribute("data-tema") === "luz" ? "luz" : "noche"; }
+  function aplicarTema(t){
+    if(t === "luz") document.documentElement.setAttribute("data-tema","luz");
+    else document.documentElement.removeAttribute("data-tema");
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if(meta) meta.setAttribute("content", COLOR_BARRA[t]);
+    const btn = $("theme-btn");
+    if(btn){
+      const aviso = t === "luz" ? "Cambiar a modo Noche" : "Cambiar a modo Luz";
+      btn.setAttribute("aria-label", aviso);
+      btn.setAttribute("title", aviso);
+    }
+  }
+  $("theme-btn").addEventListener("click", ()=>{
+    const nuevo = temaActual() === "luz" ? "noche" : "luz";
+    aplicarTema(nuevo);
+    guardarClave(K_TEMA, nuevo);
+    showToast(nuevo === "luz" ? "Modo Luz" : "Modo Noche");
+  });
+
   // ---------- go ----------
+  aplicarTema(temaActual());
   renderReadout();
   loadEntries();
+  iniciarSync();
 
   if("serviceWorker" in navigator){
     window.addEventListener("load", ()=>{
